@@ -101,6 +101,9 @@ struct Kernel : BBCutListener
 	void setSampleRate (double rate)
 	{
 		sampleRate = rate;
+		// Pre-size the cut buffers for 4 s of audio so typical cuts never allocate on
+		// the audio thread (longer cuts still grow the buffers once, as before).
+		bbcutter.ReservePlayer (static_cast<long> (rate * 4.0));
 		crusher.SetSampleRate (float (rate));
 		comb.SetSampleRate (float (rate));
 	}
@@ -150,18 +153,28 @@ struct Kernel : BBCutListener
 
 		std::pair<float, float> peak = {0.f, 0.f};
 
+		// With an integer subDiv, floor(fmod(p, subDiv)) and floor(p / subDiv) can only
+		// change when floor(p) changes, so the fmod/divide is skipped for every other
+		// sample. Starts as NaN, so the first sample of each block is always evaluated.
+		double lastUnitFloor = std::numeric_limits<double>::quiet_NaN();
+
 		for (uint32_t i = 0; i < numSamples; i++)
 		{
-			int32_t positionInMeasure = int32_t (std::floor (std::fmod (position - ref, subDiv)));
-			int32_t measure = int32_t (std::floor ((position - ref) / subDiv));
-
-			// lastPositionInMeasure persists across process calls: a bar/unit
-			// boundary landing exactly on a block boundary must still be
-			// reported, or BBCutter never sees sd==0 and stops starting phrases
-			if (positionInMeasure != lastPositionInMeasure)
+			const double unitFloor = std::floor (position - ref);
+			if (unitFloor != lastUnitFloor)
 			{
-				bbcutter.SetPosition (measure, positionInMeasure);
-				lastPositionInMeasure = positionInMeasure;
+				lastUnitFloor = unitFloor;
+				int32_t positionInMeasure = int32_t (std::floor (std::fmod (position - ref, subDiv)));
+				int32_t measure = int32_t (std::floor ((position - ref) / subDiv));
+
+				// lastPositionInMeasure persists across process calls: a bar/unit
+				// boundary landing exactly on a block boundary must still be
+				// reported, or BBCutter never sees sd==0 and stops starting phrases
+				if (positionInMeasure != lastPositionInMeasure)
+				{
+					bbcutter.SetPosition (measure, positionInMeasure);
+					lastPositionInMeasure = positionInMeasure;
+				}
 			}
 
 			float l = 0.f;

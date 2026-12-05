@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 
@@ -59,19 +59,67 @@ public:
           const juce::String& displayName, const juce::String& suffix,
           juce::Colour accent, int numDecimals = 0);
 
-    juce::Slider slider;
+    /** Rotary slider whose double-click opens a typed value entry instead of resetting.
+        Alt-click (JUCE built-in) and Ctrl/Cmd-click reset to the default value. */
+    class KnobSlider : public juce::Slider
+    {
+    public:
+        std::function<void()> onTypeIn, onReset;
+
+        void mouseDown (const juce::MouseEvent& e) override
+        {
+            swallowedClick = e.mods.isCommandDown() && ! e.mods.isPopupMenu() && onReset != nullptr;
+            if (swallowedClick)
+                onReset();
+            else
+                juce::Slider::mouseDown (e);
+        }
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            if (! swallowedClick)
+                juce::Slider::mouseDrag (e);
+        }
+        void mouseUp (const juce::MouseEvent& e) override
+        {
+            if (! swallowedClick)
+                juce::Slider::mouseUp (e);
+            swallowedClick = false;
+        }
+        void mouseDoubleClick (const juce::MouseEvent&) override
+        {
+            if (onTypeIn != nullptr)
+                onTypeIn();
+        }
+
+    private:
+        bool swallowedClick = false;
+    };
+
+    KnobSlider slider;
 
     int getModulationDestination() const noexcept { return modulationDestination; }
     void setModulationAmount (float amount)
     {
+        // Repaint only when the drawn modulation ring would actually change.
+        if (std::abs (amount - lastModAmount) < 0.0005f)
+            return;
+        lastModAmount = amount;
         slider.getProperties().set ("modAmount", double (amount));
         slider.repaint();
     }
 
-private:
-    void layoutContent() override { slider.setBounds (contentArea); }
-    void applyTooltip (const juce::String& tooltip) override { slider.setTooltip (tooltip); }
+    void showValueEditor();
 
+private:
+    void layoutContent() override;
+    void applyTooltip (const juce::String& tooltip) override { slider.setTooltip (tooltip); }
+    void commitTypedValue (const juce::String& text);
+    void setParameterValueAsGesture (float plainValue);
+
+    juce::RangedAudioParameter* parameter = nullptr;
+    juce::Label valueEditor;
+    int decimals = 0;
+    float lastModAmount = 0.f;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
     int modulationDestination = Modulation::destOff;
 };
@@ -134,6 +182,20 @@ public:
     void setActivityProvider (std::function<float()> provider)
     {
         activityProvider = std::move (provider);
+    }
+
+    /** Called from the editor timer: repaints only the indicator, and only when it moved. */
+    void refreshActivity()
+    {
+        if (! activityProvider || activityIndicatorBounds.isEmpty() || ! isShowing())
+            return;
+
+        const auto value = activityProvider();
+        if (std::abs (value - lastActivityValue) < 0.002f)
+            return;
+
+        lastActivityValue = value;
+        repaint (activityIndicatorBounds.expanded (12));
     }
 
     void paint (juce::Graphics& g) override
@@ -246,6 +308,7 @@ private:
     std::vector<juce::Component*> cells;
     std::function<float()> activityProvider;
     juce::Rectangle<int> activityIndicatorBounds;
+    float lastActivityValue = 0.f;
     bool compactCellLayout = false;
 };
 
@@ -291,6 +354,7 @@ private:
     juce::ComboBox destination;
     juce::Slider depth;
     juce::RangedAudioParameter* enabledParameter = nullptr;
+    bool lastRouteActive = false;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> enabledAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> sourceAttachment;
@@ -322,6 +386,8 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void visibilityChanged() override;
+    void parentHierarchyChanged() override;
 
 private:
     struct SourcePanelSet

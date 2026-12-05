@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 
@@ -212,12 +212,22 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
     using ChoiceParam = AudioParameterChoice;
     using BoolParam = AudioParameterBool;
 
-    auto percent = AudioParameterFloatAttributes().withLabel ("%");
-    auto ms = AudioParameterFloatAttributes().withLabel ("ms");
-    auto seconds = AudioParameterFloatAttributes().withLabel ("s");
-    auto hz = AudioParameterFloatAttributes().withLabel ("Hz");
-    auto degrees = AudioParameterFloatAttributes().withLabel ("deg");
-    auto cents = AudioParameterFloatAttributes().withLabel ("ct");
+    // Explicit display precision: without it JUCE shows continuous float parameters
+    // with seven decimals in hosts (e.g. "50.0000000 %"). Display only - no state change.
+    auto withDecimals = [] (const juce::String& label, int decimals)
+    {
+        return AudioParameterFloatAttributes()
+            .withLabel (label)
+            .withStringFromValueFunction ([decimals] (float v, int) { return juce::String (v, decimals); });
+    };
+
+    auto percent = withDecimals ("%", 1);
+    auto ms = withDecimals ("ms", 1);
+    auto seconds = withDecimals ("s", 2);
+    auto hz = withDecimals ("Hz", 3);
+    auto degrees = withDecimals ("deg", 0);
+    auto cents = withDecimals ("ct", 0);
+    auto plain3 = withDecimals ({}, 3);
 
     AudioProcessorValueTreeState::ParameterLayout layout;
 
@@ -262,7 +272,7 @@ inline juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout
         std::make_unique<FloatParam> (ParameterID {ParamIDs::ritard, 1}, "Ritard",
                                       NormalisableRange<float> (0.f, 100.f), 50.f, percent),
         std::make_unique<FloatParam> (ParameterID {ParamIDs::speed, 1}, "Speed",
-                                      NormalisableRange<float> (0.5f, 0.999f, 0.001f), 0.949f),
+                                      NormalisableRange<float> (0.5f, 0.999f, 0.001f), 0.949f, plain3),
         std::make_unique<FloatParam> (ParameterID {ParamIDs::activity, 1}, "Activity",
                                       NormalisableRange<float> (0.f, 100.f), 50.f, percent));
 

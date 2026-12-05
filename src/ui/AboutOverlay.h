@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
 
  Livecut can be redistributed and/or modified under the terms of the
@@ -147,17 +147,18 @@ private:
     public:
         Content()
         {
-            addText("Livecut Enhanced", 18.f, true, Colors::text, 26);
+            addText("LiveCut Ultra", 18.f, true, Colors::text, 26);
+            addText("Xenodimensional Audio", 13.5f, false, Colors::accent);
             addText(juce::String("Version ") + JucePlugin_VersionString, 13.5f, false,
                     Colors::textDim);
             addSpace(16);
 
-            addText("A modern 64-bit Windows build of Livecut, a real-time beat-slicer");
-            addText("based on the BBCut algorithm (Nick Collins), with a new GUI built");
-            addText("in JUCE 8.");
+            addText("LiveCut Ultra is a real-time beat-slicer based on Livecut and the");
+            addText("BBCut algorithm (Nick Collins), with LFO / Wander modulation, a");
+            addText("16-slot modulation matrix and a JUCE 8 interface.");
             addSpace(10);
 
-            addText("This build adds a modern GUI with help mode and fixes.", 13.5f, false,
+            addText("Double-click any knob to type a value; Alt- or Ctrl-click resets it.", 13.5f, false,
                     Colors::textDim);
             addText("Tweaks made to mitigate issues where audio could stop during looped playback.", 13.5f,
                     false, Colors::textDim);
@@ -167,8 +168,10 @@ private:
             addText("Original Livecut: mdsp @ smartelectronix, GPL v2+");
             addLink("https://github.com/mdsp/Livecut");
             addSpace(10);
-            addText("GUI redesign & enhancements (this build): Dadda");
+            addText("LiveCut Enhanced GUI redesign & fixes: Dadda");
             addLink("https://daddasounds.com");
+            addSpace(10);
+            addText("LiveCut Ultra modulation, UI and optimisation: Xenodimensional Audio");
             addSpace(20);
 
             addHeading("License");
@@ -181,8 +184,8 @@ private:
             addSpace(20);
 
             addHeading("Links");
-            addPair("Website:", "https://daddasounds.com");
-            addPair("Source code:", "https://github.com/dadda123/livecut-enhanced");
+            addPair("Website:", "https://xenodimensional.com");
+            addPair("Based on:", "https://github.com/dadda123/livecut-enhanced");
             addSpace(8);
         }
 

@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 

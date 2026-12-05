@@ -1,0 +1,37 @@
+LiveCut Ultra - macOS BUILD GUIDE
+=================================
+
+You need: Xcode (open it once after installing) and CMake 3.22+
+(CMake.app or "brew install cmake").
+JUCE is found automatically, or JUCE 8.0.15 is downloaded the first time.
+
+1. Unzip this package.
+2. Double-click  BUILD_MAC.command
+   (or  BUILD_MAC_UNIVERSAL.command  for an arm64 + Intel build).
+3. The script runs the DSP regression tests (when the tests folder
+   is included; otherwise they are skipped), builds VST3, AU and
+   Standalone, ad-hoc signs them, installs the VST3 and AU for the
+   current user:
+       ~/Library/Audio/Plug-Ins/VST3/Xenodimensional/LiveCut Ultra/LiveCut Ultra.vst3
+       ~/Library/Audio/Plug-Ins/Components/LiveCut Ultra.component
+   and copies LiveCut Ultra.app into the MacBuild folder.
+4. Rescan plug-ins in your host (Xenodimensional > LiveCut Ultra).
+   INSTALL_PLUGIN_MAC.command reinstalls an existing build.
+
+Logs, BUILD_INFO.txt, DSP_TESTS.txt and AUVAL.txt are in MacBuild.
+Please send back the MacBuild/Logs file if anything fails.
+
+
+If macOS says the .command file "could not be executed"
+-------------------------------------------------------
+Zipping on Windows can strip the executable flag. Open Terminal, type
+"cd " (with a space), drag this folder into the Terminal window, press
+Return, then run:
+
+    chmod +x *.command Scripts/*.sh 2>/dev/null; true
+
+If macOS blocks it as coming from an unidentified developer, right-click
+the .command file, choose Open, then Open again. Or run this once in
+the same Terminal window:
+
+    xattr -dr com.apple.quarantine .

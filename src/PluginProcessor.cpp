@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 
@@ -210,6 +210,7 @@ void LiveCutAudioProcessor::prepareToPlay (double sampleRate, int)
     pendingManualRetriggers.store (0, std::memory_order_relaxed);
     inputEnvelopeValue = 0.f;
     smoothedDestinationOffsets.fill (0.f);
+    destinationWasModulated.fill (false);
     lastAppliedModulatedSeed = -1;
     activeMidiNotes.fill (false);
 
@@ -636,11 +637,28 @@ void LiveCutAudioProcessor::applyModulation (int numSamples)
 
     for (int destination = 1; destination < Modulation::numDestinations; ++destination)
     {
-        auto& smoothed = smoothedDestinationOffsets[size_t (destination)];
+        const auto d = size_t (destination);
+        auto& smoothed = smoothedDestinationOffsets[d];
+        const auto target = destinationSums[d];
+
+        // Unmodulated destinations are left alone: pushParameters() already applied the
+        // base value, so re-sending all 29 kernel setters every block was wasted work.
+        if (target == 0.f && smoothed == 0.f && ! destinationWasModulated[d])
+            continue;
+
         smoothed = float (smoothingCoefficient * smoothed
-                          + (1.0 - smoothingCoefficient) * destinationSums[size_t (destination)]);
-        destinationDisplayOffsets[size_t (destination)].store (smoothed, std::memory_order_relaxed);
-        applyDestination (destination, smoothed);
+                          + (1.0 - smoothingCoefficient) * target);
+
+        // Snap the exponential tail to zero so an idle route settles completely.
+        if (target == 0.f && std::abs (smoothed) < 1.0e-5f)
+            smoothed = 0.f;
+
+        destinationDisplayOffsets[d].store (smoothed, std::memory_order_relaxed);
+        applyDestination (destination, smoothed);   // offset 0 restores the base value once
+
+        destinationWasModulated[d] = smoothed != 0.f;
+        if (destination == Modulation::destSeed && ! destinationWasModulated[d])
+            lastAppliedModulatedSeed = -1;   // next modulation re-seeds from the current base
     }
 }
 

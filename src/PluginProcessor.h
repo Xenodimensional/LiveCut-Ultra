@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 
@@ -181,6 +181,7 @@ private:
     std::array<float, Modulation::numLfos> lfoValues {};
     std::array<float, Modulation::numWanders> wanderValues {};
     std::array<float, Modulation::numDestinations> smoothedDestinationOffsets {};
+    std::array<bool, Modulation::numDestinations> destinationWasModulated {};
 
     // UI-facing snapshots are atomic because the audio thread writes them while
     // the message thread paints modulation indicators.

@@ -1,5 +1,5 @@
 /*
- This file is part of LiveCut Enhanced.
+ This file is part of LiveCut Ultra (Xenodimensional), based on LiveCut Enhanced.
  Based on Livecut, Copyright 2004 by Remy Muller.
  Expanded modulation/UI modifications, 2026-08-10.
 
@@ -31,9 +31,10 @@ constexpr const char* uiHeightKey = "editorHeight";
 juce::PropertiesFile::Options makeUiPropertiesOptions()
 {
     juce::PropertiesFile::Options options;
-    options.applicationName = "LiveCutUltra";
+    options.applicationName = "LiveCut Ultra";
     options.filenameSuffix = ".settings";
-    options.folderName = "LiveCutUltra";
+    // Windows: %APPDATA%\Xenodimensional Audio\LiveCut Ultra; macOS: ~/Library/Application Support/...
+    options.folderName = "Xenodimensional Audio/LiveCut Ultra";
     options.osxLibrarySubFolder = "Application Support";
     options.commonToAllUsers = false;
     options.storageFormat = juce::PropertiesFile::storeAsXML;
@@ -70,28 +71,102 @@ void saveGlobalUiSize (int width, int height)
 Knob::Knob (juce::AudioProcessorValueTreeState& apvts, const juce::String& paramID,
             const juce::String& displayName, const juce::String& suffix, juce::Colour accent,
             int numDecimals)
-    : Cell (displayName)
+    : Cell (displayName), decimals (numDecimals)
 {
     slider.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     slider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     slider.setColour (juce::Slider::rotarySliderFillColourId, accent);
+    addAndMakeVisible (slider);
+
+    attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+        apvts, paramID, slider);
+
+    // The attachment installs the parameter's own text functions, which replaced the
+    // knob's display formatting (float parameters then showed seven decimals).
+    // Re-apply it after attaching; parsing stays tolerant of a typed suffix.
     slider.textFromValueFunction = [suffix, numDecimals] (double value)
     {
         auto text = numDecimals > 0 ? juce::String (value, numDecimals)
                                     : juce::String (juce::roundToInt (value));
         return suffix.isEmpty() ? text : text + suffix;
     };
-    addAndMakeVisible (slider);
 
-    attachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
-        apvts, paramID, slider);
-
-    if (auto* param = apvts.getParameter (paramID))
+    parameter = apvts.getParameter (paramID);
+    if (parameter != nullptr)
         slider.setDoubleClickReturnValue (
-            true, param->getNormalisableRange().convertFrom0to1 (param->getDefaultValue()));
+            true, parameter->convertFrom0to1 (parameter->getDefaultValue()),
+            juce::ModifierKeys::altModifier);
+
+    slider.onTypeIn = [this] { showValueEditor(); };
+    slider.onReset = [this]
+    {
+        if (parameter != nullptr)
+            setParameterValueAsGesture (parameter->convertFrom0to1 (parameter->getDefaultValue()));
+    };
+
+    // Typed value entry: hidden until the knob is double-clicked.
+    valueEditor.setJustificationType (juce::Justification::centred);
+    valueEditor.setColour (juce::Label::backgroundColourId, Colors::background);
+    valueEditor.setColour (juce::Label::outlineColourId, accent);
+    valueEditor.setColour (juce::Label::textColourId, Colors::text);
+    valueEditor.setColour (juce::Label::backgroundWhenEditingColourId, Colors::background);
+    valueEditor.setColour (juce::Label::textWhenEditingColourId, Colors::text);
+    valueEditor.setColour (juce::Label::outlineWhenEditingColourId, accent);
+    valueEditor.setColour (juce::TextEditor::highlightColourId, accent.withAlpha (0.35f));
+    valueEditor.setColour (juce::TextEditor::focusedOutlineColourId, accent);
+    valueEditor.setEditable (false, false, true);
+    valueEditor.onTextChange = [this] { commitTypedValue (valueEditor.getText()); };
+    valueEditor.onEditorHide = [this] { valueEditor.setVisible (false); };
+    addChildComponent (valueEditor);
 
     modulationDestination = Modulation::destinationForParameterID (paramID);
     slider.updateText();
+}
+
+void Knob::layoutContent()
+{
+    slider.setBounds (contentArea);
+    const auto size = juce::jmin (contentArea.getWidth(), contentArea.getHeight());
+    valueEditor.setBounds (contentArea.withSizeKeepingCentre (juce::jlimit (56, 96, size), 26));
+}
+
+void Knob::showValueEditor()
+{
+    if (parameter == nullptr || ! slider.isEnabled())
+        return;
+
+    const auto value = slider.getValue();
+    valueEditor.setText (decimals > 0 ? juce::String (value, decimals)
+                                      : juce::String (juce::roundToInt (value)),
+                         juce::dontSendNotification);
+    valueEditor.setVisible (true);
+    valueEditor.toFront (false);
+    valueEditor.showEditor();
+}
+
+void Knob::commitTypedValue (const juce::String& text)
+{
+    valueEditor.setVisible (false);
+
+    if (parameter == nullptr || ! text.containsAnyOf ("0123456789"))
+        return;
+
+    const auto& range = parameter->getNormalisableRange();
+    const auto typed = juce::jlimit (range.start, range.end,
+                                     float (text.retainCharacters ("0123456789.,-+eE")
+                                                .replaceCharacter (',', '.')
+                                                .getDoubleValue()));
+    setParameterValueAsGesture (typed);
+}
+
+void Knob::setParameterValueAsGesture (float plainValue)
+{
+    if (parameter == nullptr)
+        return;
+
+    parameter->beginChangeGesture();
+    parameter->setValueNotifyingHost (parameter->convertTo0to1 (plainValue));
+    parameter->endChangeGesture();
 }
 
 //==============================================================================
@@ -218,6 +293,10 @@ void ModMatrixRow::refreshVisualState()
         && destination.getSelectedItemIndex() > 0
         && std::abs (depth.getValue()) > 0.001;
 
+    if (active == lastRouteActive)
+        return;
+
+    lastRouteActive = active;
     depth.getProperties().set ("modRouteActive", active);
     depth.repaint();
 }
@@ -329,6 +408,9 @@ void ModMatrixPage::resized()
 
 void ModMatrixPage::refreshVisuals()
 {
+    if (! isShowing())
+        return;
+
     for (auto& row : rows)
         row->refreshVisualState();
 }
@@ -550,6 +632,41 @@ void LiveCutEditor::createModulationSourcePanels()
     }
 }
 
+#if JUCE_MAC
+namespace
+{
+    // From dadda123/LiveCut-Enhanced 5505366: some macOS hosts don't repaint the native
+    // peer on first show, leaving the editor black until the window is resized.
+    void forceRelayoutAndRepaint (juce::Component& c)
+    {
+        c.resized();
+        c.repaint();
+        if (auto* peer = c.getPeer())
+            peer->repaint (c.getLocalBounds());
+    }
+}
+#endif
+
+void LiveCutEditor::visibilityChanged()
+{
+#if JUCE_MAC
+    if (isVisible())
+        juce::Timer::callAfterDelay (30, [safeThis = juce::Component::SafePointer<LiveCutEditor> (this)]
+        {
+            if (safeThis != nullptr)
+                forceRelayoutAndRepaint (*safeThis);
+        });
+#endif
+}
+
+void LiveCutEditor::parentHierarchyChanged()
+{
+#if JUCE_MAC
+    if (isShowing())
+        forceRelayoutAndRepaint (*this);
+#endif
+}
+
 void LiveCutEditor::paint (juce::Graphics& g)
 {
     g.fillAll (Colors::background);
@@ -566,9 +683,12 @@ void LiveCutEditor::paint (juce::Graphics& g)
     auto titleWidth = juce::GlyphArrangement::getStringWidthInt (g.getCurrentFont(), "LIVECUT");
     g.drawText ("LIVECUT", title.removeFromLeft (titleWidth + 4),
                 juce::Justification::centredLeft, false);
-    title.removeFromLeft (8);
+    title.removeFromLeft (6);
     g.setColour (Colors::accent);
     g.fillEllipse (title.removeFromLeft (8).withSizeKeepingCentre (7, 7).toFloat());
+    title.removeFromLeft (6);
+    g.setFont (juce::Font (juce::FontOptions (15.f, juce::Font::bold)));
+    g.drawText ("ULTRA", title, juce::Justification::centredLeft, false);
 
     auto led = ledArea.toFloat();
     g.setColour (Colors::knobTrack);
@@ -588,7 +708,7 @@ void LiveCutEditor::resized()
     auto header = r.removeFromTop (48);
 
     const auto compact = getWidth() < 1000;
-    titleArea = header.removeFromLeft (compact ? 150 : 180);
+    titleArea = header.removeFromLeft (compact ? 200 : 220);
 
     helpButton.setBounds (header.removeFromRight (30).reduced (0, 9));
     header.removeFromRight (6);
@@ -819,7 +939,7 @@ void LiveCutEditor::applyHints()
     wanderPageButton.setTooltip (on ? "Four stochastic Wander modulation sources." : "");
     matrixPageButton.setTooltip (on ? "Sixteen source/destination modulation routes." : "");
     bypassButton.setTooltip (on ? "Pass the input through unprocessed." : "");
-    aboutButton.setTooltip (on ? "About LiveCut Enhanced." : "");
+    aboutButton.setTooltip (on ? "About LiveCut Ultra." : "");
     helpButton.setTooltip (on ? "Help mode is ON. Hover over controls for descriptions; click ? again to hide them." : "");
     matrixPage.setHelpMode (on);
     aboutOverlay.setHelpMode (on);
@@ -867,7 +987,7 @@ void LiveCutEditor::timerCallback()
             set.rateCell->setEnabled (! synced);
         if (set.divisionCell != nullptr)
             set.divisionCell->setEnabled (synced);
-        set.panel->repaint();
+        set.panel->refreshActivity();
     }
 
     for (auto& set : wanderPanels)
@@ -877,7 +997,7 @@ void LiveCutEditor::timerCallback()
             set.rateCell->setEnabled (! synced);
         if (set.divisionCell != nullptr)
             set.divisionCell->setEnabled (synced);
-        set.panel->repaint();
+        set.panel->refreshActivity();
     }
 
     matrixPage.refreshVisuals();
@@ -888,9 +1008,15 @@ void LiveCutEditor::timerCallback()
         lastCutCount = cuts;
         ledLevel = 1.f;
     }
-    else
+    else if (ledLevel > 0.f)
     {
         ledLevel *= 0.82f;
+        if (ledLevel <= 0.01f)
+            ledLevel = 0.f;   // paint() stops drawing below 0.01: settle and stop repainting
+    }
+    else
+    {
+        return;
     }
     repaint (ledArea.expanded (2));
 }

@@ -13,3 +13,13 @@ third_party/
 
 # personal notes / product-page drafts
 description.md
+
+# LiveCut Ultra build outputs
+Logs/
+build-mac/
+MacBuild/
+_deps/
+
+# Release binaries are published as GitHub Release assets, not committed
+installers/*.exe
+installers/*.zip

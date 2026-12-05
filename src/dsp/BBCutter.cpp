@@ -536,7 +536,17 @@ void LivePlayer::SetFade(float v)
   fade = v;
 }
 
-void LivePlayer::OnBlock(std::vector<CutInfo> newcuts)
+void LivePlayer::Reserve(long samples)
+{
+  if(samples < 1) return;
+  inputbufferL.reserve(samples);
+  inputbufferR.reserve(samples);
+  pitchedbufferL.reserve(samples);
+  pitchedbufferR.reserve(samples);
+  cuts.reserve(1024);
+}
+
+void LivePlayer::OnBlock(const std::vector<CutInfo> &newcuts)
 {
   if(!newcuts.empty())
   {
@@ -600,6 +610,7 @@ BBCutter::BBCutter(LivePlayer &player)
   procs.push_back(&cutproc11);
   procs.push_back(&warpcutproc);
   procs.push_back(&sqpusher);
+  blockcuts.reserve(1024);
   
   player.SetListenerManager(&listenermanager);
 }
@@ -697,10 +708,10 @@ void	BBCutter::Phrase(long bar, long sd)
 void	BBCutter::Block(long bar,long sd)
 {
   unitsinsideblock=0;
-  std::vector<CutInfo> cuts;
-  strategy->ChooseCuts(cuts,unitsinblock,
+  blockcuts.clear(); // keeps capacity; resize() inside ChooseCuts default-constructs as before
+  strategy->ChooseCuts(blockcuts,unitsinblock,
                        unitsdone,totalunits,subdiv,SamplesPerUnit());
-  player.OnBlock(cuts);
+  player.OnBlock(blockcuts);
   
   listenermanager.OnBlock(bar,sd);
 }

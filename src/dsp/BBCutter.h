@@ -47,16 +47,20 @@ struct Math
   template<class T>
   static inline T wchoose(T *values,double *weights,long size)
   {
-    std::vector<double> cumsum(size);
+    // fixed-size cumulative sum: this runs on the audio thread, so no heap allocation
+    double cumsum[16];
+    if(size<1) return values[0];
+    if(size>16) size=16;
     cumsum[0] = *weights;
-    for(int i=1;i<cumsum.size();++i)
+    for(long i=1;i<size;++i)
       cumsum[i] = cumsum[i-1] + weights[i];
     
-    double v = randomfloat(0.0,cumsum.back());
+    double v = randomfloat(0.0,cumsum[size-1]);
     long index;
     for(index=0;index<size;++index)
       if(v<cumsum[index])
         break;
+    if(index>=size) index=size-1; // v == total (rand()==RAND_MAX) previously read past the end
     return values[index];
   }
 	
@@ -242,9 +246,15 @@ static float trapeze(long i,long fade, long size)
   return float(env)/float(fade);
 }
 
-static float expenv(float i,float fade,float size)
+static inline float expenv(float i,float fade,float size)
 {
-  return (1-exp(-5*i/fade)) * (1-exp(5*(i-size)/fade));
+  // Each factor is 1 - e^-x; for x > 20 that rounds to exactly 1.0f, so only the
+  // fade-in/fade-out edges of a cut need exp(). Output is bit-identical to before.
+  const float xin  = 5*i/fade;
+  const float xout = 5*(size-i)/fade;
+  const float a = xin  > 20.f ? 1.f : float(1-exp(-xin));
+  const float b = xout > 20.f ? 1.f : float(1-exp(-xout));
+  return a*b;
 }
 
 class LivePlayer
@@ -253,7 +263,8 @@ public:
 	LivePlayer();
 	void SetListenerManager(ListenerManager *lm);
   void SetFade(float v);
-  void OnBlock(std::vector<CutInfo> newcuts);
+  void OnBlock(const std::vector<CutInfo> &newcuts);
+  void Reserve(long samples); // pre-size buffers off the audio thread
 
   inline bool tick(float &outL, float &outR,const float inL,const float inR)
   {
@@ -395,6 +406,7 @@ public:
 	void	SetTimeInfos(double bpm,double num,double den,double srate);
 	void	UpdateRates();
   
+	void	ReservePlayer(long samples) { player.Reserve(samples); }
 	inline long	  GetUnitPosition() { return slicestart+unitsinsideblock;}
 	inline double UnitsPerBar(double subdiv,double numerator,double denominator) { return subdiv*numerator/denominator;}
 	inline double BeatsPerSecond(double tempo) { return tempo/60.0;}
@@ -425,6 +437,7 @@ private:
   std::vector<CutProc *> procs;
 	ListenerManager listenermanager;
 	LivePlayer	&player;
+	std::vector<CutInfo> blockcuts; // reused every block (no audio-thread allocation)
 };
 
 #endif
