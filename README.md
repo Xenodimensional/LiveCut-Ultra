@@ -3,6 +3,16 @@
 Xenodimensional's beat-slicer, built from the latest LiveCut work (LiveCutEnhanced-PR, commit 6ae52f3,
 "Add modulation system and UI enhancements" = UI07). Earlier change/validation notes are in `Docs/History`.
 
+![LiveCut Ultra - main page](Docs/Screenshots/main.png)
+
+| LFOs | Modulation matrix |
+| --- | --- |
+| ![Four tempo-syncable LFOs](Docs/Screenshots/modulation-lfos.png) | ![16-slot modulation matrix](Docs/Screenshots/modulation-matrix.png) |
+
+- **Main:** the cutting program, randomisation ranges, the CutProc11 / WarpCut / SQPusher cut procedures, bit crusher and comb filter.
+- **Modulation:** four tempo-syncable LFOs and four Wander sources, each with a live activity meter.
+- **Matrix:** 16 source/destination routes (LFOs, Wanders, mod wheel, velocity, aftertouch, input envelope) with signed depth.
+
 ## Identity (v1.1.0)
 
 | | |
