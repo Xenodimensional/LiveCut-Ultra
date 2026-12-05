@@ -13,7 +13,7 @@
 #define AppVersion   "1.1.0"
 #define Product      "LiveCut Ultra"
 #define Publisher    "Xenodimensional Audio"
-#define PublisherURL "https://www.xenodimensional.net"
+#define PublisherURL "https://xenodimensional.com"
 #define BuildDir     "..\build\windows-vs18\LiveCutVariant_artefacts\Release"
 ; Bundle goes in Common Files\VST3\Xenodimensional\<Product>\<Product>.vst3
 #define Vst3Dest     "{commoncf64}\VST3\Xenodimensional\" + Product + "\" + Product + ".vst3"
