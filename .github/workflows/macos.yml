@@ -1,0 +1,56 @@
+name: macOS build
+
+# Builds the universal (Apple Silicon + Intel) VST3, AU and Standalone, runs the DSP tests,
+# validates the AU and packs the install zip. On a published release it attaches the zip.
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'tests/**', 'CMakeLists.txt', 'Scripts/Build-Mac.sh', 'Scripts/Package-Mac.sh', 'Packaging/macOS/**', '.github/workflows/macos.yml']
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional: attach the package to this existing release tag (e.g. v1.1.0)'
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        with:
+          path: _deps
+          key: juce-8.0.15-${{ runner.os }}
+
+      - name: Build universal VST3, AU and Standalone (with DSP tests)
+        env:
+          LIVECUT_UNIVERSAL: '1'
+        run: bash Scripts/Build-Mac.sh < /dev/null
+
+      - name: Package install zip
+        run: bash Scripts/Package-Mac.sh
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LiveCut-Ultra-macOS
+          path: |
+            dist/*.zip
+            MacBuild/BUILD_INFO.txt
+            MacBuild/AUVAL.txt
+            MacBuild/DSP_TESTS.txt
+
+      - name: Attach to release
+        if: github.event_name == 'release' || github.event.inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || github.event.inputs.release_tag }}
+        run: gh release upload "$TAG" dist/*.zip --clobber

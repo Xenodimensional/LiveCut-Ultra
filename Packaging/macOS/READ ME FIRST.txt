@@ -1,0 +1,72 @@
+LiveCut Ultra @VERSION@ for macOS - READ ME FIRST
+=============================================
+
+Xenodimensional Audio - https://xenodimensional.com
+
+Requirements: macOS 12 (Monterey) or later, Apple Silicon or Intel (universal build).
+Included: Standalone app, Audio Unit (AU), VST3
+
+
+INSTALLING (about a minute)
+---------------------------
+1. Double-click "Install LiveCut Ultra.command".
+
+2. macOS will probably refuse to open it the first time, because the
+   installer is not from the App Store. This is expected. To allow it:
+
+   macOS 15 Sequoia and later:
+     - Click "Done" on the warning.
+     - Open System Settings > Privacy & Security.
+     - Scroll down to the message about "Install LiveCut Ultra.command" and
+       click "Open Anyway", then enter your password and confirm "Open Anyway".
+
+   macOS 12 to 14:
+     - Right-click (or Control-click) "Install LiveCut Ultra.command",
+       choose Open, then click Open in the dialog.
+
+   If macOS asks whether Terminal may access your Downloads or Documents
+   folder, click OK.
+
+3. A Terminal window shows what is installed. When it says
+   "Press Return to close this window", you are done.
+   Restart your DAW (or rescan plug-ins) and LiveCut Ultra will be listed under
+   Xenodimensional.
+
+The installer also clears the macOS "downloaded from the internet" flag and
+re-signs the plug-ins on your Mac, so you will not get the
+"cannot be opened" or "is damaged" warning when your DAW or the app loads them.
+
+Alternative if double-clicking does not work: open Terminal
+(Applications > Utilities), type  bash  followed by a space, drag
+"Install LiveCut Ultra.command" into the Terminal window, and press Return.
+
+
+WHERE EVERYTHING GOES
+---------------------
+  Standalone app:  /Applications/Xenodimensional Audio/LiveCut Ultra.app
+  Audio Unit:      ~/Library/Audio/Plug-Ins/Components/LiveCut Ultra.component
+  VST3:            ~/Library/Audio/Plug-Ins/VST3/Xenodimensional/LiveCut Ultra/LiveCut Ultra.vst3
+
+No administrator password is needed. If older copies of LiveCut Ultra are found in
+the system-wide /Library/Audio/Plug-Ins folders, the installer offers to
+remove them (that step asks for your password) so your DAW does not list the
+plug-in twice.
+
+
+TROUBLESHOOTING
+---------------
+- Plug-in not listed: rescan plug-ins in your DAW. In Logic Pro, open
+  Logic Pro > Settings > Plug-in Manager and click "Reset & Rescan Selection".
+- "is damaged" or "cannot be opened" warning: run the installer again;
+  it repairs both.
+- Installing by hand: copy the bundles from the Files folder to the folders
+  listed above, then type  xattr -cr  and a space in Terminal, drag each
+  bundle you copied (.vst3, .component, .app) into the window, and press
+  Return. That clears the download flag that triggers the warnings.
+
+
+UNINSTALLING
+------------
+Double-click "Uninstall LiveCut Ultra.command" (allow it the same way as the
+installer). It removes the plug-ins and the app, and keeps your presets and
+other files in ~/Documents/Xenodimensional Audio.
