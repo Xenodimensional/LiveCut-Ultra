@@ -23,3 +23,5 @@ _deps/
 # Release binaries are published as GitHub Release assets, not committed
 installers/*.exe
 installers/*.zip
+build-linux/
+dist/
