@@ -35,6 +35,19 @@ jobs:
           LIVECUT_UNIVERSAL: '1'
         run: bash Scripts/Build-Mac.sh < /dev/null
 
+      # Build-Mac.sh runs auval straight after copying the AU, before a fresh runner has
+      # registered it. Restart the registrar, wait for the component, then validate for real.
+      - name: Validate Audio Unit
+        run: |
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for i in $(seq 1 30); do
+            auval -a 2>/dev/null | grep -q "aumf Xlcu Xeno" && break
+            sleep 2
+          done
+          auval -a | grep "Xlcu" || { echo "AU was not registered"; exit 1; }
+          auval -strict -v aumf Xlcu Xeno | tee MacBuild/AUVAL.txt
+          grep -q "AU VALIDATION SUCCEEDED" MacBuild/AUVAL.txt
+
       - name: Package install zip
         run: bash Scripts/Package-Mac.sh
 
